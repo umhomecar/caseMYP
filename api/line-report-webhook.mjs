@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 const PROJECT_URL='https://vujcmmnnakqqjiejavfs.supabase.co';
 const MAX_REPORT=5000;
 const REPLY_PREVIEW=500;
+const GROUP_REPLY_PREVIEW=100; // groups: shorter echo, less personal data on screen
 const THAI_DIGITS='๐๑๒๓๔๕๖๗๘๙';
 
 export const MESSAGES={
@@ -119,14 +120,14 @@ function clip(text,max){
   return s.length>max?s.slice(0,max)+'…':s;
 }
 
-export function successMessage(result,report){
-  return '✅ บันทึก Report สำเร็จ\nรหัสเคส: '+result.caseId+'\nReport: '+clip(report,REPLY_PREVIEW)
+export function successMessage(result,report,inGroup=false){
+  return '✅ บันทึก Report สำเร็จ\nรหัสเคส: '+result.caseId+'\nReport: '+clip(report,inGroup?GROUP_REPLY_PREVIEW:REPLY_PREVIEW)
     +'\nผู้ Report: '+result.actorName+'\nวันและเวลา: '+result.recordedAt;
 }
 
-function messageFor(result,parsed){
+function messageFor(result,parsed,inGroup){
   switch(result?.status){
-    case 'recorded':return successMessage(result,parsed.report);
+    case 'recorded':return successMessage(result,parsed.report,inGroup);
     case 'case_not_found':return MESSAGES.notFound(parsed.caseId);
     case 'forbidden':return MESSAGES.forbidden(parsed.caseId);
     case 'user_not_linked':return MESSAGES.notLinked;
@@ -191,7 +192,7 @@ async function handleMessage(event){
     await replyLine(event.replyToken,MESSAGES.failed);
     return;
   }
-  const message=messageFor(result,parsed);
+  const message=messageFor(result,parsed,sourceType==='group');
   if(!message){await markReply(eventId,'skipped');return;}
   const reply=await replyLine(event.replyToken,message);
   if(!result.duplicate)await markReply(eventId,reply.ok?'sent':'failed',reply.detail);
@@ -230,6 +231,11 @@ export async function POST(request){
   let payload;
   try{payload=JSON.parse(rawBody||'{}');}
   catch{return json({success:false,error:'Invalid JSON body'},400);}
+  // Optional: bot user ID of the Report OA (LINE Developers > Basic settings > Your user ID).
+  const destination=String(process.env.LINE_REPORT_BOT_USER_ID||'').trim();
+  if(destination&&payload?.destination!==destination){
+    return json({success:false,error:'Unexpected destination'},403);
+  }
   const events=Array.isArray(payload?.events)?payload.events.slice(0,100):[];
   for(const event of events){
     try{await handleEvent(event);}

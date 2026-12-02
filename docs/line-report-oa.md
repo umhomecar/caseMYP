@@ -38,7 +38,7 @@
 ## ข้อความตอบกลับ
 | กรณี | ตอบ |
 |---|---|
-| สำเร็จ | ✅ บันทึก Report สำเร็จ + รหัสเคส / Report (ตัดที่ 500 ตัวอักษร) / ผู้ Report / วันและเวลา |
+| สำเร็จ | ✅ บันทึก Report สำเร็จ + รหัสเคส / Report (ตัดที่ 500 ตัวอักษร ในกลุ่มตัดที่ 100) / ผู้ Report / วันและเวลา |
 | ไม่พบเคส / เคสอยู่ในถังขยะ | ❌ ไม่พบเคส … |
 | ไม่มีสิทธิ์ | 🔒 คุณไม่มีสิทธิ์ Report เคส … |
 | LINE ยังไม่เชื่อมบัญชี | 🔒 วิธีลงทะเบียน |
@@ -53,7 +53,7 @@
 1. สร้าง LINE OA ใหม่ + เปิด Messaging API (ทำบนมือถือได้ ดูด้านล่าง)
 2. รัน migration `20261202_line_report_v1.sql` ใน Supabase `vujcmmnnakqqjiejavfs` → SQL Editor
 3. Vercel → Project ของ `case-myp.vercel.app` → Settings → Environment Variables เพิ่ม
-   `LINE_REPORT_CHANNEL_SECRET`, `LINE_REPORT_CHANNEL_ACCESS_TOKEN` (ใช้ `CASEMYP_SUPABASE_URL` / `CASEMYP_SUPABASE_SECRET_KEY` เดิม)
+   `LINE_REPORT_CHANNEL_SECRET`, `LINE_REPORT_CHANNEL_ACCESS_TOKEN` และแนะนำ `LINE_REPORT_BOT_USER_ID` (Basic settings → Your user ID) เพื่อปฏิเสธ webhook ที่ไม่ได้ส่งถึง OA นี้ (ใช้ `CASEMYP_SUPABASE_URL` / `CASEMYP_SUPABASE_SECRET_KEY` เดิม)
 4. Merge + Deploy
 5. LINE Developers → channel ใหม่ → Messaging API → Webhook URL = `https://case-myp.vercel.app/api/line-report-webhook` → Verify → เปิด Use webhook
 6. LINE Official Account Manager ของ OA ใหม่ → ปิด Auto-reply และ Greeting message (กันตอบซ้อน) และเปิด “Allow bot to join group chats” ถ้าจะใช้ในกลุ่ม
@@ -84,6 +84,11 @@
    - Basic settings → **Channel secret** → ใส่ใน Vercel เป็น `LINE_REPORT_CHANNEL_SECRET`
    - Messaging API → **Channel access token (long-lived)** → Issue → ใส่ใน Vercel เป็น `LINE_REPORT_CHANNEL_ACCESS_TOKEN`
    - ห้ามส่งสองค่านี้ในแชทหรือใส่ใน GitHub
+
+## ค่าบริการ LINE (ตรวจโดยทานอส 2 ธ.ค. 2569 — ควรตรวจซ้ำก่อนใช้งาน)
+- ตอนนี้ Reply API ฟรี ไม่นับโควตา OA แพ็กฟรี
+- ตั้งแต่ 1 ก.พ. 2570 LINE ไทยให้ Reply API มีโควตาฟรี 25,000 ข้อความ/เดือน และต้องลงทะเบียนผ่าน Agency Partner เพื่อใช้ต่อ — ดู https://lineforbusiness.com/th/news/20261030
+- ระบบนี้ตอบ 1 ข้อความต่อ 1 Report
 
 ## ตรวจย้อนหลัง
 ```sql

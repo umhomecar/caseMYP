@@ -213,3 +213,17 @@ test('parser limits and long reply preview',async()=>{
   const text=replies()[0].body.messages[0].text;
   assert.ok(text.includes('ข'.repeat(500)+'…'));assert.ok(!text.includes('ข'.repeat(501)));
 });
+
+test('destination check: refuses a webhook addressed to another bot when configured',async()=>{
+  process.env.LINE_REPORT_BOT_USER_ID='U'+'c'.repeat(32);
+  try{
+    const r=await send([event('2611001\nทดสอบ')]); // payload destination is 'Uxxxx'
+    assert.equal(r.status,403);assert.equal(calls.length,0);
+  }finally{delete process.env.LINE_REPORT_BOT_USER_ID;}
+});
+
+test('group success reply echoes at most 100 characters of the report',async()=>{
+  await send([event('2611001\n'+'ค'.repeat(300),{type:'group',groupId:GROUP,userId:USER})]);
+  const text=replies()[0].body.messages[0].text;
+  assert.ok(text.includes('ค'.repeat(100)+'…'));assert.ok(!text.includes('ค'.repeat(101)));
+});

@@ -174,3 +174,29 @@ test('service_role cannot rewrite or delete recorded events',{skip},async()=>{
   await assert.rejects(sql("set role service_role; delete from public.line_report_events;"),/permission denied/);
   await sql("set role service_role; update public.line_report_events set reply_status='sent' where false;");
 });
+
+test('if history cannot be written, nothing is saved and the event can be retried',{skip},async()=>{
+  const event=eid();
+  const before=await one("select version||'|'||coalesce(report,'') from cases where caseid='2612001'");
+  await sql(`create function public._t_fail() returns trigger language plpgsql as $$begin raise exception 'history down'; end$$;
+    create trigger _t_fail before insert on public.history for each row execute function public._t_fail();`);
+  try{
+    await assert.rejects(call({event,caseid:'2612001',report:'ไม่ควรถูกบันทึก'}),/history down/);
+  }finally{
+    await sql('drop trigger _t_fail on public.history; drop function public._t_fail();');
+  }
+  assert.equal(await one("select version||'|'||coalesce(report,'') from cases where caseid='2612001'"),before);
+  assert.equal(await one(`select count(*) from line_report_events where webhook_event_id='${event}'`),'0');
+  assert.equal((await call({event,caseid:'2612001',report:'ลองใหม่สำเร็จ'})).status,'recorded');
+});
+
+test('a link must point at an existing CaseMYP user (foreign key)',{skip},async()=>{
+  await assert.rejects(sql(`insert into public.line_report_links(line_user_id,userid) values ('${U('d')}','NO-SUCH-USER')`),/foreign key/);
+});
+
+test('the reporting employee is identified in the audit trail',{skip},async()=>{
+  const event=eid();
+  await call({event,caseid:'2612001',report:'ตรวจผู้บันทึก'});
+  assert.equal(await one(`select actor_userid||'|'||actor_name from line_report_events where webhook_event_id='${event}'`),'T-S1|เซลส์ทดสอบหนึ่ง');
+  assert.equal(await one("select count(*) from audit_log where table_name='cases' and record_key='2612001' and new_data->>'report' like '%ตรวจผู้บันทึก%'"),'1');
+});

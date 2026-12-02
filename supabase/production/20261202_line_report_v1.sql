@@ -11,7 +11,7 @@ begin;
 --    A row is created as a pending request from LINE; an admin approves it.
 create table if not exists public.line_report_links (
   line_user_id text primary key,
-  userid text not null,
+  userid text not null references public.users(userid) on update cascade on delete cascade,
   requested_username text not null default '',
   approved boolean not null default false,
   approved_by text,
